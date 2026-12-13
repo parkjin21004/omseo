@@ -39,7 +39,7 @@ class MalaBeadProgress {
   }
 }
 
-/// Calm circular 108 Mala beads visualization with zero streak penalty.
+/// Compact borderless 108 Mala beads ring without decorative prose.
 class MalaBeadsWidget extends StatelessWidget {
   const MalaBeadsWidget({
     super.key,
@@ -53,64 +53,46 @@ class MalaBeadsWidget extends StatelessWidget {
     final palette = context.omseoColors;
     final progress = MalaBeadProgress.fromCount(totalEntries);
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-        child: Column(
+    return Center(
+      child: SizedBox(
+        width: 156,
+        height: 156,
+        child: Stack(
+          alignment: Alignment.center,
           children: [
-            SizedBox(
-              width: 224,
-              height: 224,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  CustomPaint(
-                    size: const Size(224, 224),
-                    painter: _MalaBeadsPainter(
-                      filledCount: progress.filledBeads,
-                      totalBeads: MalaBeadProgress.beadsPerMala,
-                      filledColor: palette.accent,
-                      emptyColor: palette.beadEmpty,
-                      threadColor: palette.divider,
-                      backgroundColor: palette.surfaceElevated,
-                    ),
-                  ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '${progress.filledBeads} / 108',
-                        key: const Key('mala_bead_count_label'),
-                        style: OmseoTypography.scriptureVerse(
-                          context,
-                          fontSize: 22,
-                        ).copyWith(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        progress.completedRounds > 0
-                            ? '염주 ${progress.completedRounds}바퀴 원만'
-                            : '백팔 염주',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: palette.accent,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+            CustomPaint(
+              size: const Size(156, 156),
+              painter: _MalaBeadsPainter(
+                filledCount: progress.filledBeads,
+                totalBeads: MalaBeadProgress.beadsPerMala,
+                filledColor: palette.accent,
+                emptyColor: palette.beadEmpty.withValues(alpha: 0.65),
+                threadColor: palette.divider.withValues(alpha: 0.7),
+                backgroundColor: palette.background,
               ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              '연속 기록의 부담 없이, 하루를 돌아본 마음만큼 조용히 염주 알이 채워집니다.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12.5,
-                height: 1.5,
-                color: palette.textSecondary,
-              ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${progress.filledBeads} / 108',
+                  key: const Key('mala_bead_count_label'),
+                  style: OmseoTypography.scriptureVerse(
+                    context,
+                    fontSize: 17,
+                  ).copyWith(fontWeight: FontWeight.w600),
+                ),
+                if (progress.completedRounds > 0) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '${progress.completedRounds}바퀴',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: palette.accent,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ],
         ),
@@ -139,15 +121,14 @@ class _MalaBeadsPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = min(size.width, size.height) / 2 - 16;
+    final radius = min(size.width, size.height) / 2 - 10;
 
     final threadPaint = Paint()
       ..color = threadColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
+      ..strokeWidth = 0.8;
     canvas.drawCircle(center, radius, threadPaint);
 
-    // Draw 108 beads clockwise after the top guru bead.
     final step = (2 * pi) / (totalBeads + 2);
     final startAngle = -pi / 2 + step * 1.5;
 
@@ -156,7 +137,7 @@ class _MalaBeadsPainter extends CustomPainter {
     final ringPaint = Paint()
       ..color = backgroundColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.7;
+      ..strokeWidth = 0.6;
 
     for (var i = 0; i < totalBeads; i++) {
       final angle = startAngle + i * step;
@@ -164,7 +145,7 @@ class _MalaBeadsPainter extends CustomPainter {
       final by = center.dy + radius * sin(angle);
       final beadCenter = Offset(bx, by);
       final isQuarterMarker = (i + 1) % 27 == 0;
-      final beadRadius = isQuarterMarker ? 3.2 : 2.35;
+      final beadRadius = isQuarterMarker ? 2.4 : 1.75;
 
       canvas.drawCircle(
         beadCenter,
@@ -176,20 +157,12 @@ class _MalaBeadsPainter extends CustomPainter {
       }
     }
 
-    // Draw top Guru Bead (모주) at 12 o'clock.
+    // Top Guru Bead (모주)
     final guruCenter = Offset(center.dx, center.dy - radius);
     canvas.drawCircle(
       guruCenter,
-      5.2,
+      3.8,
       filledCount > 0 ? filledPaint : emptyPaint,
-    );
-    canvas.drawCircle(
-      guruCenter,
-      7.2,
-      Paint()
-        ..color = filledColor.withValues(alpha: 0.35)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.1,
     );
   }
 

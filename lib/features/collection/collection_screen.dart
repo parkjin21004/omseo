@@ -10,19 +10,10 @@ import '../../core/theme/omseo_theme.dart';
 import '../ai_engine/providers/app_providers.dart';
 import 'mala_beads_widget.dart';
 
-enum _CollectionFilter {
-  all('전체'),
-  bookmarked('간직한 구절'),
-  dhp('법구경'),
-  snp('숫타니파타'),
-  zen('금강경·반야·선어록');
-
-  const _CollectionFilter(this.label);
-  final String label;
-}
-
-/// Scripture Compendium (`경전 서고`) showing discovered vs veiled verses,
-/// bookmarks, and the 108 Mala progress loop.
+/// Minimalist Scripture Compendium (`서고`):
+/// - Compact 108 Mala ring
+/// - Contribution-graph-style lantern grid grouped by scripture tradition
+/// - Clean hairline list containing ONLY unlocked (or bookmarked) verses
 class CollectionScreen extends ConsumerStatefulWidget {
   const CollectionScreen({super.key});
 
@@ -31,24 +22,27 @@ class CollectionScreen extends ConsumerStatefulWidget {
 }
 
 class _CollectionScreenState extends ConsumerState<CollectionScreen> {
-  _CollectionFilter _filter = _CollectionFilter.all;
+  bool _onlyBookmarked = false;
+  String? _peekedLockedCitation;
 
-  bool _matchesFilter(
-    Scripture s,
-    CollectedScripture? collected,
-  ) {
-    switch (_filter) {
-      case _CollectionFilter.all:
-        return true;
-      case _CollectionFilter.bookmarked:
-        return collected?.isBookmarked ?? false;
-      case _CollectionFilter.dhp:
-        return s.source == '법구경';
-      case _CollectionFilter.snp:
-        return s.source == '숫타니파타';
-      case _CollectionFilter.zen:
-        return s.source != '법구경' && s.source != '숫타니파타';
+  List<(String, List<Scripture>)> _groupByTradition(List<Scripture> all) {
+    final dhp = <Scripture>[];
+    final snp = <Scripture>[];
+    final zen = <Scripture>[];
+    for (final s in all) {
+      if (s.source == '법구경') {
+        dhp.add(s);
+      } else if (s.source == '숫타니파타') {
+        snp.add(s);
+      } else {
+        zen.add(s);
+      }
     }
+    return [
+      if (dhp.isNotEmpty) ('법구경', dhp),
+      if (snp.isNotEmpty) ('숫타니파타', snp),
+      if (zen.isNotEmpty) ('금강경 · 선어록', zen),
+    ];
   }
 
   @override
@@ -61,110 +55,142 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('경전 서고'),
+        title: const Text('서고'),
         actions: [
           IconButton(
             key: const Key('collection_settings_button'),
             tooltip: '설정',
-            icon: const Icon(Icons.tune_rounded),
+            icon: const Icon(Icons.tune_rounded, size: 20),
             onPressed: () => context.push('/settings'),
           ),
         ],
       ),
       body: scripturesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('서고를 불러오지 못했습니다: $e')),
+        loading: () => const SizedBox.shrink(),
+        error: (e, _) => Center(child: Text('$e')),
         data: (scriptures) {
           final collectedMap = collectedAsync.asData?.value ?? const {};
-          final unlockedCount = collectedMap.length;
-          final filtered = scriptures
-              .where((s) => _matchesFilter(s, collectedMap[s.id]))
+          final groups = _groupByTradition(scriptures);
+
+          final unlockedList = scriptures
+              .where((s) {
+                final c = collectedMap[s.id];
+                if (c == null) return false;
+                if (_onlyBookmarked && !c.isBookmarked) return false;
+                return true;
+              })
               .toList(growable: false);
 
           return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 36),
             children: [
               MalaBeadsWidget(totalEntries: totalCount),
-              const SizedBox(height: 14),
-              Card(
-                color: palette.surface,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 14,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        '만난 경전 도감',
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w600,
-                          color: palette.textPrimary,
-                        ),
-                      ),
-                      Text(
-                        '$unlockedCount / ${scriptures.length} 구절',
-                        key: const Key('compendium_progress_label'),
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: palette.accent,
-                        ),
-                      ),
-                    ],
+              const SizedBox(height: 24),
+              for (final (groupTitle, items) in groups) ...[
+                _LanternTraditionSection(
+                  title: groupTitle,
+                  scriptures: items,
+                  collectedMap: collectedMap,
+                  onTapTile: (s, col) {
+                    if (col != null) {
+                      setState(() => _peekedLockedCitation = null);
+                      unawaited(_showDetailSheet(context, s, col));
+                    } else {
+                      setState(
+                        () => _peekedLockedCitation = s.formattedCitation,
+                      );
+                    }
+                  },
+                ),
+                const SizedBox(height: 18),
+              ],
+              if (_peekedLockedCitation != null) ...[
+                Text(
+                  '$_peekedLockedCitation · 아직 만나지 않은 구절',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: palette.textSecondary.withValues(alpha: 0.75),
                   ),
                 ),
+                const SizedBox(height: 8),
+              ],
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Divider(),
+              ),
+              Row(
+                children: [
+                  Text(
+                    '만난 구절',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: palette.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${collectedMap.length} / ${scriptures.length}',
+                    key: const Key('compendium_progress_label'),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: palette.accent,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  _FilterTextToggle(
+                    label: '전체',
+                    selected: !_onlyBookmarked,
+                    onTap: () => setState(() => _onlyBookmarked = false),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Text('·', style: TextStyle(color: palette.divider)),
+                  ),
+                  _FilterTextToggle(
+                    label: '간직함',
+                    selected: _onlyBookmarked,
+                    onTap: () => setState(() => _onlyBookmarked = true),
+                  ),
+                ],
               ),
               const SizedBox(height: 14),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final f in _CollectionFilter.values) ...[
-                      ChoiceChip(
-                        label: Text(f.label),
-                        selected: _filter == f,
-                        onSelected: (_) => setState(() => _filter = f),
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              if (filtered.isEmpty)
+              if (unlockedList.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 36),
+                  padding: const EdgeInsets.symmetric(vertical: 28),
                   child: Text(
-                    _filter == _CollectionFilter.bookmarked
-                        ? '아직 간직한 구절이 없습니다.\n마음에 남은 경전에 책갈피를 꽂아 보세요.'
-                        : '해당 조건에 맞는 구절이 없습니다.',
+                    _onlyBookmarked
+                        ? '간직한 구절이 없습니다.'
+                        : '만난 구절이 이곳에 모입니다.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      height: 1.65,
+                      fontSize: 13.5,
                       color: palette.textSecondary,
                     ),
                   ),
                 )
               else
-                for (final scripture in filtered) ...[
-                  _ScriptureCompendiumCard(
-                    scripture: scripture,
-                    collected: collectedMap[scripture.id],
+                for (var i = 0; i < unlockedList.length; i++) ...[
+                  if (i > 0)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Divider(),
+                    ),
+                  _UnlockedScriptureRow(
+                    scripture: unlockedList[i],
+                    collected: collectedMap[unlockedList[i].id]!,
                     onToggleBookmark: () => unawaited(
                       ref
                           .read(appDatabaseProvider)
-                          .toggleBookmark(scripture.id),
+                          .toggleBookmark(unlockedList[i].id),
                     ),
-                    onTapUnlocked: () => _showDetailSheet(
+                    onTap: () => _showDetailSheet(
                       context,
-                      scripture,
-                      collectedMap[scripture.id],
+                      unlockedList[i],
+                      collectedMap[unlockedList[i].id],
                     ),
                   ),
-                  const SizedBox(height: 10),
                 ],
             ],
           );
@@ -193,7 +219,7 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen> {
             final isBookmarked = current?.isBookmarked ?? false;
 
             return Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+              padding: const EdgeInsets.fromLTRB(24, 22, 24, 36),
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -208,6 +234,7 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen> {
                           ),
                         ),
                         IconButton(
+                          visualDensity: VisualDensity.compact,
                           tooltip: isBookmarked ? '책갈피 해제' : '간직하기',
                           onPressed: () => unawaited(
                             ref
@@ -217,7 +244,8 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen> {
                           icon: Icon(
                             isBookmarked
                                 ? Icons.bookmark_rounded
-                                : Icons.bookmark_outline_rounded,
+                                : Icons.bookmark_border_rounded,
+                            size: 20,
                             color: isBookmarked
                                 ? palette.accent
                                 : palette.textSecondary,
@@ -225,50 +253,33 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     Text(
                       scripture.textKo,
-                      style: OmseoTypography.scriptureVerse(context, fontSize: 18),
+                      style:
+                          OmseoTypography.scriptureVerse(context, fontSize: 18.5),
                     ),
                     if (scripture.textOriginal != null &&
                         scripture.textOriginal!.isNotEmpty) ...[
                       const SizedBox(height: 12),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: palette.surface,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          scripture.textOriginal!,
-                          style: TextStyle(
-                            fontFamily: 'Georgia',
-                            fontSize: 13,
-                            height: 1.6,
-                            fontStyle: FontStyle.italic,
-                            color: palette.textSecondary,
-                          ),
+                      Text(
+                        scripture.textOriginal!,
+                        style: TextStyle(
+                          fontFamily: OmseoTypography.serifFamily,
+                          fontFamilyFallback: OmseoTypography.serifFallback,
+                          fontSize: 12.5,
+                          height: 1.6,
+                          color: palette.textSecondary,
                         ),
                       ),
                     ],
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 16),
-                      child: Divider(),
-                    ),
+                    const SizedBox(height: 20),
+                    Container(width: 28, height: 1, color: palette.divider),
+                    const SizedBox(height: 16),
                     Text(
                       scripture.staticCommentary,
                       style: OmseoTypography.reflectionBody(context),
                     ),
-                    const SizedBox(height: 12),
-                    if (current != null)
-                      Text(
-                        '이 구절과 만난 인연 ${current.metCount}회',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: palette.textSecondary,
-                        ),
-                      ),
                   ],
                 ),
               ),
@@ -280,113 +291,183 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen> {
   }
 }
 
-class _ScriptureCompendiumCard extends StatelessWidget {
-  const _ScriptureCompendiumCard({
-    required this.scripture,
-    required this.collected,
-    required this.onToggleBookmark,
-    required this.onTapUnlocked,
+class _LanternTraditionSection extends StatelessWidget {
+  const _LanternTraditionSection({
+    required this.title,
+    required this.scriptures,
+    required this.collectedMap,
+    required this.onTapTile,
   });
 
-  final Scripture scripture;
-  final CollectedScripture? collected;
-  final VoidCallback onToggleBookmark;
-  final VoidCallback onTapUnlocked;
+  final String title;
+  final List<Scripture> scriptures;
+  final Map<String, CollectedScripture> collectedMap;
+  final void Function(Scripture scripture, CollectedScripture? collected)
+      onTapTile;
+
+  Color _tileColor(OmseoPalette palette, CollectedScripture? collected) {
+    if (collected == null) {
+      return palette.beadEmpty.withValues(alpha: 0.36);
+    }
+    if (collected.isBookmarked || collected.metCount >= 3) {
+      return palette.accent;
+    }
+    if (collected.metCount == 2) {
+      return palette.accent.withValues(alpha: 0.74);
+    }
+    return palette.accent.withValues(alpha: 0.48);
+  }
 
   @override
   Widget build(BuildContext context) {
     final palette = context.omseoColors;
-    final unlocked = collected != null;
+    final unlockedInGroup =
+        scriptures.where((s) => collectedMap.containsKey(s.id)).length;
 
-    if (!unlocked) {
-      return Card(
-        color: palette.surface.withValues(alpha: 0.72),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-          child: Row(
-            children: [
-              Icon(
-                Icons.lock_outline_rounded,
-                size: 18,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
                 color: palette.textSecondary,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      scripture.formattedCitation,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: palette.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '아직 하루의 기록과 인연이 닿지 않은 구절입니다.',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: palette.textSecondary.withValues(alpha: 0.8),
-                      ),
-                    ),
-                  ],
+            ),
+            const SizedBox(width: 6),
+            Text(
+              '$unlockedInGroup/${scriptures.length}',
+              style: TextStyle(
+                fontSize: 12,
+                color: unlockedInGroup > 0
+                    ? palette.accent
+                    : palette.textSecondary.withValues(alpha: 0.65),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 5,
+          runSpacing: 5,
+          children: [
+            for (final s in scriptures)
+              GestureDetector(
+                key: Key('lantern_tile_${s.id}'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onTapTile(s, collectedMap[s.id]),
+                child: Container(
+                  width: 17,
+                  height: 17,
+                  decoration: BoxDecoration(
+                    color: _tileColor(palette, collectedMap[s.id]),
+                    borderRadius: BorderRadius.circular(4),
+                    border: (collectedMap[s.id]?.isBookmarked ?? false)
+                        ? Border.all(color: palette.textPrimary, width: 0.9)
+                        : null,
+                  ),
                 ),
               ),
-            ],
-          ),
+          ],
         ),
-      );
-    }
+      ],
+    );
+  }
+}
 
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTapUnlocked,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      scripture.formattedCitation,
-                      style: OmseoTypography.scriptureSource(context),
-                    ),
+class _UnlockedScriptureRow extends StatelessWidget {
+  const _UnlockedScriptureRow({
+    required this.scripture,
+    required this.collected,
+    required this.onToggleBookmark,
+    required this.onTap,
+  });
+
+  final Scripture scripture;
+  final CollectedScripture collected;
+  final VoidCallback onToggleBookmark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.omseoColors;
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    scripture.formattedCitation,
+                    style: OmseoTypography.scriptureSource(context)
+                        .copyWith(fontSize: 12.5),
                   ),
-                  Text(
-                    '인연 ${collected!.metCount}회',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: palette.textSecondary,
-                    ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 28, minHeight: 28),
+                  onPressed: onToggleBookmark,
+                  icon: Icon(
+                    collected.isBookmarked
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_border_rounded,
+                    size: 18,
+                    color: collected.isBookmarked
+                        ? palette.accent
+                        : palette.textSecondary.withValues(alpha: 0.65),
                   ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    onPressed: onToggleBookmark,
-                    icon: Icon(
-                      collected!.isBookmarked
-                          ? Icons.bookmark_rounded
-                          : Icons.bookmark_outline_rounded,
-                      size: 20,
-                      color: collected!.isBookmarked
-                          ? palette.accent
-                          : palette.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                scripture.textKo,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: OmseoTypography.scriptureVerse(context, fontSize: 15.5),
-              ),
-            ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              scripture.textKo,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: OmseoTypography.scriptureVerse(context, fontSize: 15.5),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterTextToggle extends StatelessWidget {
+  const _FilterTextToggle({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.omseoColors;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            color: selected ? palette.textPrimary : palette.textSecondary,
           ),
         ),
       ),

@@ -35,7 +35,8 @@ void main() {
     expect(MalaBeadProgress.fromCount(216).completedRounds, 2);
   });
 
-  testWidgets('CollectionScreen displays Mala progress, unlocked vs veiled verses, and bookmark filter',
+  testWidgets(
+      'CollectionScreen renders lantern grid tiles and unlocked-only list without locked card bloat',
       (tester) async {
     SharedPreferences.setMockInitialValues({'omseo_onboarding_done': true});
     final prefs = await SharedPreferences.getInstance();
@@ -75,20 +76,33 @@ void main() {
 
     expect(find.byKey(const Key('mala_bead_count_label')), findsOneWidget);
     expect(find.text('1 / 108'), findsOneWidget);
-    expect(find.text('1 / 60 구절'), findsOneWidget);
 
-    await tester.drag(find.byType(ListView), const Offset(0, -320));
+    // All 60 lantern grass tiles fit compactly without full-card scroll bloat.
+    expect(find.byKey(const Key('lantern_tile_dhp_001')), findsOneWidget);
+    expect(find.byKey(const Key('lantern_tile_dhp_002')), findsOneWidget);
+    expect(find.byKey(const Key('lantern_tile_snp_001')), findsOneWidget);
+    expect(find.byKey(const Key('lantern_tile_zen_009')), findsOneWidget);
+
+    // Unlocked verse appears directly in the list without massive scrolling.
+    expect(find.text('1 / 60'), findsOneWidget);
+    expect(find.textContaining('모든 일은 마음이 앞장서고'), findsOneWidget);
+
+    // Tapping an unlit tile shows only a quiet 1-line citation hint.
+    await tester.tap(find.byKey(const Key('lantern_tile_dhp_002')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('아직 만나지 않은 구절'), findsOneWidget);
+
+    // Tapping a lit tile opens the scripture detail sheet.
+    await tester.tap(find.byKey(const Key('lantern_tile_dhp_001')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Manopubbaṅgamā'), findsOneWidget);
+    Navigator.of(tester.element(find.textContaining('Manopubbaṅgamā'))).pop();
+    await tester.pumpAndSettle();
+
+    // Bookmark filter keeps bookmarked dhp_001 visible.
+    await tester.tap(find.text('간직함'));
     await tester.pumpAndSettle();
     expect(find.textContaining('모든 일은 마음이 앞장서고'), findsOneWidget);
-    expect(find.text('아직 하루의 기록과 인연이 닿지 않은 구절입니다.'), findsWidgets);
-
-    // Filter to bookmarked only: veiled cards disappear, dhp_001 remains.
-    await tester.drag(find.byType(ListView), const Offset(0, 320));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('간직한 구절'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('모든 일은 마음이 앞장서고'), findsOneWidget);
-    expect(find.text('아직 하루의 기록과 인연이 닿지 않은 구절입니다.'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
