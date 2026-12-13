@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/cosine_similarity.dart';
+import '../../../core/utils/platform_info.dart';
 import '../domain/ai_mode.dart';
 import '../domain/embedding_service.dart';
 import '../domain/llm_service.dart';
@@ -287,7 +287,7 @@ class AiOrchestrator {
       generatedChars: generatedChars,
       estimatedTokens: estimatedTokens,
       tokensPerSec: tokensPerSec,
-      peakRssBytes: _safePeakRss(),
+      peakRssBytes: maxRssBytes,
       usedStaticFallback: usedStaticFallback,
       fallbackReason: fallbackReason,
     );
@@ -326,13 +326,5 @@ class AiOrchestrator {
       _activeEmbedding = null;
     }
     await _disposeActiveLlm();
-  }
-
-  int _safePeakRss() {
-    try {
-      return ProcessInfo.maxRss;
-    } catch (_) {
-      return 0;
-    }
   }
 }

@@ -1,14 +1,12 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../../core/theme/omseo_colors.dart';
+import '../../core/utils/platform_info.dart';
 import '../ai_engine/domain/ai_mode.dart';
 import '../ai_engine/model_manager/model_catalog.dart';
 import '../ai_engine/model_manager/model_download_manager.dart';
@@ -32,14 +30,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     try {
       final db = ref.read(appDatabaseProvider);
       final jsonStr = await db.exportAllDataToJson();
-      final docDir = await getApplicationDocumentsDirectory();
       final ts = DateTime.now()
           .toIso8601String()
           .replaceAll(':', '-')
           .split('.')
           .first;
-      final outFile = File(p.join(docDir.path, 'omseo_backup_$ts.json'));
-      await outFile.writeAsString(jsonStr, flush: true);
+      final savedPath =
+          await saveJsonBackupFile('omseo_backup_$ts.json', jsonStr);
 
       if (!mounted) return;
       await showDialog<void>(
@@ -50,10 +47,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('저장 경로:\n${outFile.path}', style: const TextStyle(fontSize: 12.5)),
-              const SizedBox(height: 12),
+              if (savedPath != null) ...[
+                Text('저장 경로:\n$savedPath',
+                    style: const TextStyle(fontSize: 12.5)),
+                const SizedBox(height: 12),
+              ],
               Text(
-                '총 ${(jsonStr.length / 1024).toStringAsFixed(1)} KB 분량의 일기와 서고 기록이 기기 내부에 저장되었습니다.',
+                savedPath != null
+                    ? '총 ${(jsonStr.length / 1024).toStringAsFixed(1)} KB 분량의 일기와 서고 기록이 기기 내부에 저장되었습니다.'
+                    : '총 ${(jsonStr.length / 1024).toStringAsFixed(1)} KB 분량의 백업 JSON이 준비되었습니다. 아래 버튼으로 복사할 수 있습니다.',
                 style: const TextStyle(fontSize: 13),
               ),
             ],

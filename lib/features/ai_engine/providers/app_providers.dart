@@ -1,15 +1,13 @@
 import 'dart:async';
-import 'dart:io';
 
-import 'package:flutter_litert_lm/flutter_litert_lm.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/ko_hash_embedder.dart';
+import '../../../core/utils/platform_info.dart';
 import '../data/fallback_embedding_service.dart';
-import '../data/litert_embedding_service.dart';
-import '../data/litert_llm_service.dart';
+import '../data/platform_ai_factory.dart';
 import '../domain/embedding_service.dart';
 import '../domain/llm_service.dart';
 import '../model_manager/model_catalog.dart';
@@ -30,17 +28,7 @@ final seedEmbeddingModelIdProvider =
 
 final modelDownloadManagerProvider = Provider<ModelDownloadManager>((ref) {
   final modelsDir = ref.watch(modelsBaseDirProvider);
-  final manager = ModelDownloadManager(
-    modelsDirectoryResolver: modelsDir != null
-        ? () async {
-            final dir = Directory(modelsDir);
-            if (!await dir.exists()) {
-              await dir.create(recursive: true);
-            }
-            return dir;
-          }
-        : null,
-  );
+  final manager = createModelDownloadManager(modelsBaseDir: modelsDir);
   ref.onDispose(manager.dispose);
   return manager;
 });
@@ -136,14 +124,14 @@ String? resolveActiveLlmPath(
   String? modelsBaseDir,
 ) {
   final custom = settings.customLlmPath;
-  if (custom != null && File(custom).existsSync()) {
+  if (custom != null && fileExistsSync(custom)) {
     return custom;
   }
   if (modelsBaseDir == null) return null;
   final spec = ModelCatalog.findById(settings.selectedLlmId);
   if (spec == null) return null;
-  final file = File(p.join(modelsBaseDir, spec.filename));
-  return file.existsSync() ? file.path : null;
+  final path = p.join(modelsBaseDir, spec.filename);
+  return fileExistsSync(path) ? path : null;
 }
 
 /// Resolves LiteRT embedding `.tflite` + tokenizer paths ONLY when the seed DB
@@ -161,8 +149,8 @@ String? resolveActiveLlmPath(
   final customTok = settings.customTokenizerPath;
   if (customEmb != null &&
       customTok != null &&
-      File(customEmb).existsSync() &&
-      File(customTok).existsSync()) {
+      fileExistsSync(customEmb) &&
+      fileExistsSync(customTok)) {
     return (
       modelPath: customEmb,
       tokenizerPath: customTok,
@@ -172,24 +160,16 @@ String? resolveActiveLlmPath(
   if (modelsBaseDir == null) return null;
   final spec = ModelCatalog.findById(ModelCatalog.defaultEmbeddingId);
   if (spec == null || spec.companionFilename == null) return null;
-  final embFile = File(p.join(modelsBaseDir, spec.filename));
-  final tokFile = File(p.join(modelsBaseDir, spec.companionFilename!));
-  if (embFile.existsSync() && tokFile.existsSync()) {
+  final embPath = p.join(modelsBaseDir, spec.filename);
+  final tokPath = p.join(modelsBaseDir, spec.companionFilename!);
+  if (fileExistsSync(embPath) && fileExistsSync(tokPath)) {
     return (
-      modelPath: embFile.path,
-      tokenizerPath: tokFile.path,
+      modelPath: embPath,
+      tokenizerPath: tokPath,
       modelId: spec.id,
     );
   }
   return null;
-}
-
-LiteLmBackend parseLiteLmBackend(String name) {
-  return switch (name) {
-    'cpu' => LiteLmBackend.cpu,
-    'npu' => LiteLmBackend.npu,
-    _ => LiteLmBackend.gpu,
-  };
 }
 
 final aiOrchestratorProvider = Provider<AiOrchestrator>((ref) {
@@ -207,7 +187,7 @@ final aiOrchestratorProvider = Provider<AiOrchestrator>((ref) {
       seedModelId,
     );
     if (litert != null) {
-      return LiteRtEmbeddingService(
+      return createLiteRtEmbeddingService(
         modelPath: litert.modelPath,
         tokenizerPath: litert.tokenizerPath,
         modelId: litert.modelId,
@@ -219,10 +199,10 @@ final aiOrchestratorProvider = Provider<AiOrchestrator>((ref) {
   LlmService? buildLlm() {
     final llmPath = resolveActiveLlmPath(settings, modelsBaseDir);
     if (llmPath == null) return null;
-    return LiteRtLlmService(
+    return createLiteRtLlmService(
       modelPath: llmPath,
       modelId: p.basenameWithoutExtension(llmPath),
-      preferredBackend: parseLiteLmBackend(settings.preferredBackendName),
+      preferredBackendName: settings.preferredBackendName,
       cacheDir: modelsBaseDir,
     );
   }
