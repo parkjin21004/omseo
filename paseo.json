@@ -1,0 +1,7 @@
+{
+  "metadataGeneration": {
+    "branchName": {
+      "instructions": "## Git Branch Naming\n- Format: `<type>/<short-kebab-case-description>`\n- Allowed types ONLY:\n  - `feat/`: new features or enhancements\n  - `fix/`: bug fixes\n  - `chore/`: refactoring, config, docs, or maintenance\n- Rules:\n  - Use lowercase and hyphens (`-`) only (e.g., `feat/user-auth`, `fix/login-error`).\n  - Keep descriptions under 3–4 words. Do not use any other prefixes."
+    }
+  }
+}
