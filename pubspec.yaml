@@ -44,3 +44,16 @@ flutter:
   uses-material-design: true
   assets:
     - assets/db/
+  fonts:
+    - family: Pretendard
+      fonts:
+        - asset: assets/fonts/Pretendard-Regular.otf
+          weight: 400
+        - asset: assets/fonts/Pretendard-SemiBold.otf
+          weight: 600
+    - family: NotoSerifKR
+      fonts:
+        - asset: assets/fonts/NotoSerifKR-Regular.otf
+          weight: 400
+        - asset: assets/fonts/NotoSerifKR-SemiBold.otf
+          weight: 600

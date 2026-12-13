@@ -2,31 +2,30 @@ import 'package:flutter/material.dart';
 import 'omseo_colors.dart';
 
 /// Typography styles distinguishing readable diary sans-serif from dignified
-/// serif scripture passages.
+/// serif scripture passages using bundled Pretendard & Noto Serif KR fonts.
 abstract final class OmseoTypography {
+  static const String sansFamily = 'Pretendard';
+  static const String serifFamily = 'NotoSerifKR';
+
   static const List<String> sansFallback = [
-    'Pretendard',
     'Apple SD Gothic Neo',
-    'Noto Sans KR',
     'sans-serif',
   ];
 
   static const List<String> serifFallback = [
-    'Noto Serif KR',
+    'Georgia',
     'AppleMyungjo',
-    'NanumMyeongjo',
-    'Batang',
     'serif',
   ];
 
   static TextStyle scriptureVerse(BuildContext context, {double fontSize = 18}) {
     final palette = context.omseoColors;
     return TextStyle(
-      fontFamily: 'Georgia',
+      fontFamily: serifFamily,
       fontFamilyFallback: serifFallback,
       fontSize: fontSize,
-      height: 1.82,
-      letterSpacing: 0.15,
+      height: 1.88,
+      letterSpacing: 0.1,
       fontWeight: FontWeight.w400,
       color: palette.textPrimary,
     );
@@ -35,11 +34,11 @@ abstract final class OmseoTypography {
   static TextStyle scriptureSource(BuildContext context) {
     final palette = context.omseoColors;
     return TextStyle(
-      fontFamily: 'Georgia',
+      fontFamily: serifFamily,
       fontFamilyFallback: serifFallback,
-      fontSize: 13.5,
+      fontSize: 13,
       height: 1.5,
-      letterSpacing: 0.3,
+      letterSpacing: 0.25,
       fontWeight: FontWeight.w600,
       color: palette.accent,
     );
@@ -48,9 +47,10 @@ abstract final class OmseoTypography {
   static TextStyle diaryBody(BuildContext context, {double fontSize = 15.5}) {
     final palette = context.omseoColors;
     return TextStyle(
+      fontFamily: sansFamily,
       fontFamilyFallback: sansFallback,
       fontSize: fontSize,
-      height: 1.7,
+      height: 1.75,
       color: palette.textPrimary,
     );
   }
@@ -58,10 +58,11 @@ abstract final class OmseoTypography {
   static TextStyle reflectionBody(BuildContext context) {
     final palette = context.omseoColors;
     return TextStyle(
+      fontFamily: sansFamily,
       fontFamilyFallback: sansFallback,
-      fontSize: 15,
-      height: 1.72,
-      color: palette.textPrimary.withValues(alpha: 0.92),
+      fontSize: 14.8,
+      height: 1.76,
+      color: palette.textPrimary.withValues(alpha: 0.9),
     );
   }
 }
@@ -108,12 +109,14 @@ abstract final class OmseoTheme {
             .apply(
       bodyColor: palette.textPrimary,
       displayColor: palette.textPrimary,
+      fontFamily: OmseoTypography.sansFamily,
       fontFamilyFallback: OmseoTypography.sansFallback,
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      fontFamily: OmseoTypography.sansFamily,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: palette.background,
       dividerColor: palette.divider,
@@ -126,12 +129,12 @@ abstract final class OmseoTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
-          fontFamily: 'Georgia',
+          fontFamily: OmseoTypography.serifFamily,
           fontFamilyFallback: OmseoTypography.serifFallback,
-          fontSize: 21,
+          fontSize: 19,
           fontWeight: FontWeight.w600,
           color: palette.textPrimary,
-          letterSpacing: 0.4,
+          letterSpacing: 0.3,
         ),
       ),
       cardTheme: CardThemeData(
