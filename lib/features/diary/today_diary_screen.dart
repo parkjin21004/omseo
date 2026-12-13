@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/theme/omseo_colors.dart';
@@ -14,8 +13,7 @@ import 'meditation_loading_view.dart';
 import 'mood_tags.dart';
 import 'scripture_response_card.dart';
 
-/// Home screen (`기록`) for writing today's diary or reading today's scripture
-/// reflection card.
+/// Austere Hanji-page diary composer and reflection reader.
 class TodayDiaryScreen extends ConsumerStatefulWidget {
   const TodayDiaryScreen({super.key});
 
@@ -83,7 +81,7 @@ class _TodayDiaryScreenState extends ConsumerState<TodayDiaryScreen> {
     final text = _controller.text.trim();
     if (text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('오늘의 마음을 한 줄이라도 적어 주세요.')),
+        const SnackBar(content: Text('오늘의 마음을 적어 주세요.')),
       );
       return;
     }
@@ -134,15 +132,15 @@ class _TodayDiaryScreenState extends ConsumerState<TodayDiaryScreen> {
         _stage = ReflectionStage.idle;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('화답을 준비하는 중 문제가 발생했습니다: $e')),
+        SnackBar(content: Text('오류가 발생했습니다: $e')),
       );
     }
   }
 
-  String _formatKoreanHeaderDate(DateTime date) {
+  String _formatDateTitle(String dateKey) {
+    final date = DateTime.tryParse(dateKey) ?? DateTime.now();
     const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
-    final weekday = weekdays[date.weekday - 1];
-    return '${date.year}년 ${date.month}월 ${date.day}일 ($weekday)';
+    return '${date.month}월 ${date.day}일 ${weekdays[date.weekday - 1]}요일';
   }
 
   @override
@@ -151,33 +149,33 @@ class _TodayDiaryScreenState extends ConsumerState<TodayDiaryScreen> {
     final todayKey = ref.watch(todayDateKeyProvider);
     final todayDiaryAsync = ref.watch(todayDiaryProvider);
     final collectedAsync = ref.watch(collectedScripturesMapProvider);
-    final settings = ref.watch(appSettingsProvider);
 
     _ensureDraftHydrated(todayKey);
 
+    final existingEntry = todayDiaryAsync.asData?.value;
+    final showingCompleted =
+        !_isGenerating && existingEntry != null && !_isEditingExisting;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('오늘의 기록'),
+        title: Text(_formatDateTitle(todayKey)),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ActionChip(
-              avatar: Icon(
-                settings.executionMode == AiExecutionMode.full
-                    ? Icons.auto_awesome_outlined
-                    : Icons.spa_outlined,
-                size: 16,
-                color: palette.accent,
+          if (showingCompleted)
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  _controller.text = existingEntry.entry.content;
+                  _selectedMoods
+                    ..clear()
+                    ..addAll(existingEntry.entry.moodTags);
+                  _isEditingExisting = true;
+                });
+              },
+              child: Text(
+                '수정',
+                style: TextStyle(fontSize: 13.5, color: palette.textSecondary),
               ),
-              label: Text(
-                settings.executionMode == AiExecutionMode.full
-                    ? '완전 모드'
-                    : '경량 모드',
-                style: TextStyle(fontSize: 12, color: palette.textPrimary),
-              ),
-              onPressed: () => context.push('/settings'),
             ),
-          ),
         ],
       ),
       body: SafeArea(
@@ -188,8 +186,8 @@ class _TodayDiaryScreenState extends ConsumerState<TodayDiaryScreen> {
                 streamingReflection: _streamingReflection,
               )
             : todayDiaryAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(child: Text('기록을 불러오지 못했습니다: $e')),
+                loading: () => const SizedBox.shrink(),
+                error: (e, _) => Center(child: Text('$e')),
                 data: (todayEntry) {
                   if (todayEntry != null && !_isEditingExisting) {
                     final collected = collectedAsync.asData?.value ?? const {};
@@ -211,85 +209,71 @@ class _TodayDiaryScreenState extends ConsumerState<TodayDiaryScreen> {
 
   Widget _buildComposerView(BuildContext context, {required String todayKey}) {
     final palette = context.omseoColors;
-    final parsedDate = DateTime.tryParse(todayKey) ?? DateTime.now();
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-        Text(
-          _formatKoreanHeaderDate(parsedDate),
-          style: TextStyle(
-            fontSize: 13.5,
-            color: palette.textSecondary,
-            letterSpacing: 0.2,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          '오늘 마음의 물결은 어떠했나요?',
-          style: OmseoTypography.scriptureVerse(context, fontSize: 20),
-        ),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final tag in kOmseoMoodTags)
-              FilterChip(
-                label: Text(tag),
-                selected: _selectedMoods.contains(tag),
-                showCheckmark: false,
-                selectedColor: palette.accentSoft,
-                side: BorderSide(
-                  color: _selectedMoods.contains(tag)
-                      ? palette.accent
-                      : palette.divider,
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final tag in kOmseoMoodTags)
+                _MinimalMoodPill(
+                  label: tag,
+                  selected: _selectedMoods.contains(tag),
+                  onTap: () => _toggleMood(tag, todayKey),
                 ),
-                onSelected: (_) => _toggleMood(tag, todayKey),
-              ),
-          ],
-        ),
-        const SizedBox(height: 18),
-        TextField(
-          key: const Key('diary_content_field'),
-          controller: _controller,
-          maxLines: 9,
-          minLines: 7,
-          onChanged: (_) => _scheduleDraftSave(todayKey),
-          style: OmseoTypography.diaryBody(context),
-          decoration: const InputDecoration(
-            hintText:
-                '오늘 하루 스쳐 간 생각과 감정, 혹은 조용히 내려놓고 싶은 이야기를 적어 보세요.\n작성한 기록은 기기 밖으로 전송되지 않습니다.',
-          ),
-        ),
-        const SizedBox(height: 20),
-        Row(
-          children: [
-            if (_isEditingExisting) ...[
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () {
-                    setState(() => _isEditingExisting = false);
-                  },
-                  child: const Text('돌아가기'),
-                ),
-              ),
-              const SizedBox(width: 12),
             ],
-            Expanded(
-              flex: 2,
-              child: FilledButton.icon(
-                key: const Key('request_reflection_button'),
-                onPressed: () => _submitDiary(todayKey),
-                icon: const Icon(Icons.water_drop_outlined, size: 18),
-                label: const Text('화답 청하기'),
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            key: const Key('diary_content_field'),
+            controller: _controller,
+            maxLines: 13,
+            minLines: 9,
+            onChanged: (_) => _scheduleDraftSave(todayKey),
+            style: OmseoTypography.diaryBody(context, fontSize: 16),
+            decoration: InputDecoration(
+              filled: false,
+              contentPadding: const EdgeInsets.symmetric(vertical: 8),
+              hintText: '오늘을 적으세요',
+              hintStyle: TextStyle(
+                color: palette.textSecondary.withValues(alpha: 0.5),
+                fontSize: 16,
               ),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
             ),
-          ],
-        ),
-      ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              if (_isEditingExisting) ...[
+                TextButton(
+                  onPressed: () => setState(() => _isEditingExisting = false),
+                  child: Text(
+                    '취소',
+                    style: TextStyle(color: palette.textSecondary),
+                  ),
+                ),
+                const Spacer(),
+              ] else
+                const Spacer(),
+              FilledButton(
+                key: const Key('request_reflection_button'),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  minimumSize: const Size(0, 44),
+                ),
+                onPressed: () => _submitDiary(todayKey),
+                child: const Text('남기기'),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -300,80 +284,88 @@ class _TodayDiaryScreenState extends ConsumerState<TodayDiaryScreen> {
     required bool isBookmarked,
   }) {
     final palette = context.omseoColors;
-    final parsedDate =
-        DateTime.tryParse(todayEntry.entry.entryDate) ?? DateTime.now();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ScriptureResponseCard(
+            scripture: todayEntry.scripture,
+            reflection: todayEntry.entry.aiReflection,
+            isLlmGenerated: todayEntry.entry.isLlmGenerated,
+            isBookmarked: isBookmarked,
+            onToggleBookmark: () {
+              unawaited(
+                ref
+                    .read(appDatabaseProvider)
+                    .toggleBookmark(todayEntry.scripture.id),
+              );
+            },
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Divider(),
+          ),
+          if (todayEntry.entry.moodTags.isNotEmpty) ...[
             Text(
-              _formatKoreanHeaderDate(parsedDate),
-              style: TextStyle(fontSize: 13.5, color: palette.textSecondary),
-            ),
-            TextButton.icon(
-              onPressed: () {
-                setState(() {
-                  _controller.text = todayEntry.entry.content;
-                  _selectedMoods
-                    ..clear()
-                    ..addAll(todayEntry.entry.moodTags);
-                  _isEditingExisting = true;
-                });
-              },
-              icon: const Icon(Icons.edit_outlined, size: 16),
-              label: const Text('다시 쓰기'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        ScriptureResponseCard(
-          scripture: todayEntry.scripture,
-          reflection: todayEntry.entry.aiReflection,
-          isLlmGenerated: todayEntry.entry.isLlmGenerated,
-          isBookmarked: isBookmarked,
-          onToggleBookmark: () {
-            unawaited(
-              ref
-                  .read(appDatabaseProvider)
-                  .toggleBookmark(todayEntry.scripture.id),
-            );
-          },
-        ),
-        const SizedBox(height: 16),
-        Card(
-          child: ExpansionTile(
-            tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-            childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-            shape: const Border(),
-            title: Text(
-              '오늘 내가 남긴 기록',
+              todayEntry.entry.moodTags.join('  ·  '),
               style: TextStyle(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w600,
-                color: palette.textPrimary,
+                fontSize: 12.5,
+                color: palette.textSecondary,
+                letterSpacing: 0.2,
               ),
             ),
-            subtitle: todayEntry.entry.moodTags.isEmpty
-                ? null
-                : Text(
-                    todayEntry.entry.moodTags.join(' · '),
-                    style: TextStyle(fontSize: 12.5, color: palette.accent),
-                  ),
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  todayEntry.entry.content,
-                  style: OmseoTypography.diaryBody(context),
-                ),
-              ),
-            ],
+            const SizedBox(height: 10),
+          ],
+          Text(
+            todayEntry.entry.content,
+            style: OmseoTypography.diaryBody(context, fontSize: 15)
+                .copyWith(color: palette.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MinimalMoodPill extends StatelessWidget {
+  const _MinimalMoodPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.omseoColors;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? palette.accentSoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected ? palette.accent : palette.divider,
+            width: 0.9,
           ),
         ),
-      ],
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            color: selected ? palette.accent : palette.textSecondary,
+          ),
+        ),
+      ),
     );
   }
 }

@@ -14,7 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets(
-      'full MVP flow: onboarding -> diary reflection -> archive persistence',
+      'full MVP flow: minimalist onboarding -> diary reflection -> archive',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -37,16 +37,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Onboarding screen is shown initially
-    expect(find.text('옴서 (ॐ書)'), findsOneWidget);
-    expect(find.byKey(const Key('onboarding_lightweight_card')), findsOneWidget);
-
-    await tester.ensureVisible(find.byKey(const Key('onboarding_start_button')));
+    // 1. Minimalist onboarding screen
+    expect(find.text('옴서'), findsOneWidget);
     await tester.tap(find.byKey(const Key('onboarding_start_button')));
     await tester.pumpAndSettle();
 
-    // 2. Navigated to Today's Diary screen
-    expect(find.text('오늘의 기록'), findsOneWidget);
+    // 2. Minimalist Today's Diary screen (date header, no noisy mode chip)
+    expect(find.text('12월 13일 일요일'), findsOneWidget);
 
     await tester.tap(find.text('피로'));
     await tester.tap(find.text('번뇌'));
@@ -60,7 +57,6 @@ void main() {
     await tester.tap(find.byKey(const Key('request_reflection_button')));
     await tester.pump();
 
-    // Wait for Isolate.run + Drift stream emission
     await tester.runAsync(() async {
       for (var i = 0; i < 40; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -70,24 +66,22 @@ void main() {
     });
     await tester.pumpAndSettle();
 
-    // 3. Scripture Response Card is displayed
+    // 3. Pure ScriptureResponseCard is displayed without badge clutter
     expect(find.byType(ScriptureResponseCard), findsOneWidget);
-    expect(find.text('오늘의 경전 해설'), findsOneWidget);
+    expect(find.text('오늘의 경전 해설'), findsNothing);
 
-    // 4. Switch to Archive tab and verify entry is saved in both Calendar and Timeline
+    // 4. Switch to Archive tab and verify both Calendar and List views
     await tester.tap(find.text('보관함'));
     await tester.pumpAndSettle();
 
-    expect(find.text('기록 보관함'), findsOneWidget);
     final savedTextFinder = find.textContaining('야근이 이어져 몸도 마음도 방전되었지만');
     await tester.ensureVisible(savedTextFinder);
     expect(savedTextFinder, findsOneWidget);
 
-    await tester.tap(find.text('흐름'));
+    await tester.tap(find.text('목록'));
     await tester.pumpAndSettle();
     expect(find.textContaining('야근이 이어져 몸도 마음도 방전되었지만'), findsOneWidget);
 
-    // Unmount widget tree and flush Drift's StreamQueryStore zero-duration cleanup timer.
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
     await tester.runAsync(() => db.close());

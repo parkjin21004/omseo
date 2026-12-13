@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'core/theme/omseo_colors.dart';
 import 'core/theme/omseo_theme.dart';
 import 'features/ai_engine/providers/app_providers.dart';
 import 'features/ai_engine/providers/app_settings_provider.dart';
@@ -139,33 +140,46 @@ class _OmseoShellScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = Theme.of(context).extension<OmseoPalette>() ??
+        OmseoPalette.hanji;
+
     return Scaffold(
       body: navigationShell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: (index) {
-          navigationShell.goBranch(
-            index,
-            initialLocation: index == navigationShell.currentIndex,
-          );
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.edit_note_outlined),
-            selectedIcon: Icon(Icons.edit_note_rounded),
-            label: '기록',
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(color: palette.divider, width: 0.8),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_today_outlined),
-            selectedIcon: Icon(Icons.calendar_today_rounded),
-            label: '보관함',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book_rounded),
-            label: '서고',
-          ),
-        ],
+        ),
+        child: NavigationBar(
+          height: 60,
+          backgroundColor: palette.background,
+          indicatorColor: Colors.transparent,
+          selectedIndex: navigationShell.currentIndex,
+          onDestinationSelected: (index) {
+            navigationShell.goBranch(
+              index,
+              initialLocation: index == navigationShell.currentIndex,
+            );
+          },
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.edit_note_outlined, size: 22),
+              selectedIcon: Icon(Icons.edit_note_rounded, size: 22),
+              label: '기록',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.calendar_today_outlined, size: 19),
+              selectedIcon: Icon(Icons.calendar_today_rounded, size: 19),
+              label: '보관함',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.grid_view_outlined, size: 20),
+              selectedIcon: Icon(Icons.grid_view_rounded, size: 20),
+              label: '서고',
+            ),
+          ],
+        ),
       ),
     );
   }
