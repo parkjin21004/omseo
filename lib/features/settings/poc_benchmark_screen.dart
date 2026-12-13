@@ -8,6 +8,7 @@ import '../../core/theme/omseo_colors.dart';
 import '../../core/theme/omseo_theme.dart';
 import '../../core/utils/platform_info.dart';
 import '../ai_engine/domain/ai_mode.dart';
+import '../ai_engine/model_manager/model_catalog.dart';
 import '../ai_engine/providers/app_providers.dart';
 import '../ai_engine/providers/app_settings_provider.dart';
 
@@ -232,6 +233,46 @@ class _PocBenchmarkScreenState extends ConsumerState<PocBenchmarkScreen> {
             icon: const Icon(Icons.memory_rounded, size: 18),
             label: const Text('적재된 모델 즉시 언로드 (RAM 해제)'),
           ),
+          const SizedBox(height: 12),
+          Card(
+            child: ExpansionTile(
+              title: const Text(
+                '개발자 모델 오버라이드 (벤치마크 전용)',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+              ),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: settings.selectedLlmId,
+                  decoration: const InputDecoration(labelText: '벤치마크 카탈로그 모델'),
+                  items: [
+                    for (final m in ModelCatalog.llmModels)
+                      DropdownMenuItem(
+                        value: m.id,
+                        child: Text('${m.name} (${m.sizeLabel})'),
+                      ),
+                  ],
+                  onChanged: (id) {
+                    if (id != null) {
+                      unawaited(
+                        ref
+                            .read(appSettingsProvider.notifier)
+                            .setSelectedLlmId(id),
+                      );
+                    }
+                  },
+                ),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: OutlinedButton(
+                    onPressed: () => _openSideloadDialog(settings),
+                    child: const Text('로컬 경로 / HF 토큰 지정'),
+                  ),
+                ),
+              ],
+            ),
+          ),
           if (_retrievalStats != null) ...[
             const SizedBox(height: 16),
             Card(
@@ -346,5 +387,75 @@ class _PocBenchmarkScreenState extends ConsumerState<PocBenchmarkScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _openSideloadDialog(AppSettingsState settings) async {
+    final llmCtrl = TextEditingController(text: settings.customLlmPath ?? '');
+    final embCtrl =
+        TextEditingController(text: settings.customEmbeddingPath ?? '');
+    final tokCtrl =
+        TextEditingController(text: settings.customTokenizerPath ?? '');
+    final hfCtrl = TextEditingController(text: settings.hfToken ?? '');
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('개발자 로컬 경로 & 토큰'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: llmCtrl,
+                decoration:
+                    const InputDecoration(labelText: '.litertlm 로컬 경로'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: embCtrl,
+                decoration:
+                    const InputDecoration(labelText: '.tflite 로컬 경로'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: tokCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'sentencepiece.model 경로'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: hfCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'HF Token (선택)'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('저장'),
+          ),
+        ],
+      ),
+    );
+
+    if (saved == true) {
+      final notifier = ref.read(appSettingsProvider.notifier);
+      await notifier.setCustomModelPaths(
+        llmPath: llmCtrl.text,
+        embeddingPath: embCtrl.text,
+        tokenizerPath: tokCtrl.text,
+      );
+      await notifier.setHfToken(hfCtrl.text);
+    }
+    llmCtrl.dispose();
+    embCtrl.dispose();
+    tokCtrl.dispose();
+    hfCtrl.dispose();
   }
 }

@@ -59,6 +59,9 @@ abstract final class ModelCatalog {
   static const String defaultLlmId = 'qwen3-0.6b';
   static const String defaultEmbeddingId = 'embeddinggemma-300m-seq256';
 
+  /// Single default on-device LLM automatically managed for end users.
+  static ModelArtifactSpec get primaryLlm => llmModels.first;
+
   static const List<ModelArtifactSpec> llmModels = [
     ModelArtifactSpec(
       id: 'qwen3-0.6b',
