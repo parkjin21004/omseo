@@ -94,7 +94,7 @@ void main() {
     await tester.pump(Duration.zero);
   });
 
-  testWidgets('SettingsScreen renders mode switch, models, JSON export, and PoC Lab',
+  testWidgets('SettingsScreen hides raw model choices and provides simple AI toggle',
       (tester) async {
     SharedPreferences.setMockInitialValues({'omseo_onboarding_done': true});
     final prefs = await SharedPreferences.getInstance();
@@ -123,14 +123,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('경량 모드 (임베딩 + 정적 해설)'), findsOneWidget);
-    expect(find.text('완전 모드 (온디바이스 LLM 회답)'), findsOneWidget);
-    expect(find.text('Qwen 3 0.6B'), findsOneWidget);
+    // User does not have to choose between technical model names.
+    expect(find.text('Qwen 3 0.6B'), findsNothing);
+    expect(find.text('Gemma 4 E2B Instruct'), findsNothing);
+    expect(find.byKey(const Key('ai_reflection_switch')), findsOneWidget);
+    expect(find.text('한지'), findsOneWidget);
+    expect(find.text('밤'), findsOneWidget);
 
     await tester.ensureVisible(find.byKey(const Key('export_json_tile')));
     expect(find.byKey(const Key('export_json_tile')), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const Key('open_poc_lab_tile')));
-    expect(find.byKey(const Key('open_poc_lab_tile')), findsOneWidget);
+    expect(find.byKey(const Key('version_footer_tap')), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
