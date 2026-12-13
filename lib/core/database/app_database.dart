@@ -1,11 +1,8 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
+import 'db_connection.dart';
 import 'tables.dart';
 
 part 'app_database.g.dart';
@@ -49,19 +46,11 @@ extension DiaryEntryJsonX on DiaryEntry {
   }
 }
 
-LazyDatabase _openDefaultConnection() {
-  return LazyDatabase(() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final dbFile = File(p.join(dir.path, 'omseo_data.sqlite'));
-    return NativeDatabase.createInBackground(dbFile);
-  });
-}
-
 @DriftDatabase(
   tables: [Scriptures, DiaryEntries, CollectedScriptures, AppMetadata],
 )
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(_openDefaultConnection());
+  AppDatabase() : super(openDefaultDatabaseConnection());
 
   AppDatabase.forTesting(super.executor);
 

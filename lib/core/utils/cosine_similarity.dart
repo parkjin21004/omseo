@@ -1,6 +1,7 @@
-import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
+
+import 'platform_info.dart';
 
 /// Candidate scripture matched by vector similarity with optional recency penalty.
 class ScoredScriptureCandidate {
@@ -99,7 +100,7 @@ Future<List<ScoredScriptureCandidate>> rankScripturesInIsolate({
   final queryBytes = float32ToBytes(queryVector);
   final recentList = recentScriptureIds.toList(growable: false);
 
-  return Isolate.run(() {
+  return runCompute(() {
     final qVec = bytesToFloat32(queryBytes);
     final recentSet = recentList.toSet();
     final scored = <ScoredScriptureCandidate>[];

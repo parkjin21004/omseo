@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/database/app_database.dart';
 import '../../core/theme/omseo_colors.dart';
 import '../../core/theme/omseo_theme.dart';
+import '../../core/utils/platform_info.dart';
 import '../ai_engine/domain/ai_mode.dart';
 import '../ai_engine/providers/app_providers.dart';
 import '../ai_engine/providers/app_settings_provider.dart';
@@ -111,9 +111,9 @@ class _PocBenchmarkScreenState extends ConsumerState<PocBenchmarkScreen> {
         resolveActiveLiteRtEmbedding(settings, modelsDir, seedModelId);
     final orchestrator = ref.watch(aiOrchestratorProvider);
 
-    final currentRss = _safeCurrentRss();
-    final maxRss = _safeMaxRss();
-    final isIos = Platform.isIOS;
+    final currentRss = currentRssBytes;
+    final maxRss = maxRssBytes;
+    final isIos = isIosPlatform;
 
     return Scaffold(
       appBar: AppBar(title: const Text('LiteRT AI PoC 랩')),
@@ -131,7 +131,7 @@ class _PocBenchmarkScreenState extends ConsumerState<PocBenchmarkScreen> {
                     style: OmseoTypography.scriptureSource(context),
                   ),
                   const SizedBox(height: 10),
-                  _infoRow('플랫폼', Platform.operatingSystem),
+                  _infoRow('플랫폼', platformOperatingSystem),
                   _infoRow('시드 임베딩 ID', seedModelId),
                   _infoRow(
                     '활성 임베딩 엔진',
@@ -346,21 +346,5 @@ class _PocBenchmarkScreenState extends ConsumerState<PocBenchmarkScreen> {
         ],
       ),
     );
-  }
-
-  int _safeCurrentRss() {
-    try {
-      return ProcessInfo.currentRss;
-    } catch (_) {
-      return 0;
-    }
-  }
-
-  int _safeMaxRss() {
-    try {
-      return ProcessInfo.maxRss;
-    } catch (_) {
-      return 0;
-    }
   }
 }
