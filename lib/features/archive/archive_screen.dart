@@ -12,8 +12,7 @@ import '../diary/scripture_response_card.dart';
 
 enum _ArchiveViewMode { calendar, timeline }
 
-/// Past diary archive supporting both Monthly Calendar and Timeline views with
-/// edit and delete capabilities.
+/// Minimalist archive with compact month calendar and clean timeline list.
 class ArchiveScreen extends ConsumerStatefulWidget {
   const ArchiveScreen({super.key});
 
@@ -37,53 +36,53 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.omseoColors;
     final entriesAsync = ref.watch(allDiariesProvider);
     final collected =
         ref.watch(collectedScripturesMapProvider).asData?.value ?? const {};
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('기록 보관함'),
-      ),
-      body: Column(
-        children: [
+        title: const Text('보관함'),
+        actions: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-            child: SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<_ArchiveViewMode>(
-                segments: const [
-                  ButtonSegment(
-                    value: _ArchiveViewMode.calendar,
-                    icon: Icon(Icons.calendar_month_outlined, size: 17),
-                    label: Text('달력'),
+            padding: const EdgeInsets.only(right: 16),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _ViewTabButton(
+                  label: '달력',
+                  selected: _viewMode == _ArchiveViewMode.calendar,
+                  onTap: () =>
+                      setState(() => _viewMode = _ArchiveViewMode.calendar),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text(
+                    '·',
+                    style: TextStyle(color: palette.divider),
                   ),
-                  ButtonSegment(
-                    value: _ArchiveViewMode.timeline,
-                    icon: Icon(Icons.view_agenda_outlined, size: 17),
-                    label: Text('흐름'),
-                  ),
-                ],
-                selected: {_viewMode},
-                onSelectionChanged: (selection) {
-                  setState(() => _viewMode = selection.first);
-                },
-              ),
-            ),
-          ),
-          Expanded(
-            child: entriesAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('보관함을 불러오지 못했습니다: $e')),
-              data: (entries) {
-                if (_viewMode == _ArchiveViewMode.timeline) {
-                  return _buildTimeline(context, entries, collected);
-                }
-                return _buildCalendar(context, entries, collected);
-              },
+                ),
+                _ViewTabButton(
+                  label: '목록',
+                  selected: _viewMode == _ArchiveViewMode.timeline,
+                  onTap: () =>
+                      setState(() => _viewMode = _ArchiveViewMode.timeline),
+                ),
+              ],
             ),
           ),
         ],
+      ),
+      body: entriesAsync.when(
+        loading: () => const SizedBox.shrink(),
+        error: (e, _) => Center(child: Text('$e')),
+        data: (entries) {
+          if (_viewMode == _ArchiveViewMode.timeline) {
+            return _buildTimeline(context, entries);
+          }
+          return _buildCalendar(context, entries, collected);
+        },
       ),
     );
   }
@@ -100,166 +99,156 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
     final firstDay = DateTime(_focusedMonth.year, _focusedMonth.month, 1);
     final daysInMonth =
         DateTime(_focusedMonth.year, _focusedMonth.month + 1, 0).day;
-    // Sunday-first offset (DateTime.sunday == 7 -> 0)
     final leadingBlanks = firstDay.weekday % 7;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    IconButton(
-                      onPressed: () {
-                        setState(() {
-                          _focusedMonth = DateTime(
-                            _focusedMonth.year,
-                            _focusedMonth.month - 1,
-                          );
-                        });
-                      },
-                      icon: const Icon(Icons.chevron_left_rounded),
-                    ),
-                    Text(
-                      '${_focusedMonth.year}년 ${_focusedMonth.month}월',
-                      style: OmseoTypography.scriptureSource(context)
-                          .copyWith(fontSize: 16, color: palette.textPrimary),
-                    ),
-                    IconButton(
-                      onPressed: () {
-                        setState(() {
-                          _focusedMonth = DateTime(
-                            _focusedMonth.year,
-                            _focusedMonth.month + 1,
-                          );
-                        });
-                      },
-                      icon: const Icon(Icons.chevron_right_rounded),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    for (final day in ['일', '월', '화', '수', '목', '금', '토'])
-                      Expanded(
-                        child: Center(
-                          child: Text(
-                            day,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: palette.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 7,
-                    mainAxisSpacing: 6,
-                    crossAxisSpacing: 4,
-                  ),
-                  itemCount: leadingBlanks + daysInMonth,
-                  itemBuilder: (context, index) {
-                    if (index < leadingBlanks) {
-                      return const SizedBox.shrink();
-                    }
-                    final dayNum = index - leadingBlanks + 1;
-                    final dateKey = AppDatabase.formatDateKey(
-                      DateTime(_focusedMonth.year, _focusedMonth.month, dayNum),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: () {
+                  setState(() {
+                    _focusedMonth = DateTime(
+                      _focusedMonth.year,
+                      _focusedMonth.month - 1,
                     );
-                    final hasEntry = byDate.containsKey(dateKey);
-                    final isSelected = _selectedDateKey == dateKey;
-
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () => setState(() => _selectedDateKey = dateKey),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(10),
-                          color: isSelected
-                              ? palette.accentSoft
-                              : Colors.transparent,
-                          border: isSelected
-                              ? Border.all(color: palette.accent, width: 1.2)
-                              : null,
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              '$dayNum',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: hasEntry
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                                color: isSelected
-                                    ? palette.accent
-                                    : palette.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Container(
-                              width: 5,
-                              height: 5,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: hasEntry
-                                    ? palette.accent
-                                    : Colors.transparent,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
+                  });
+                },
+                icon: const Icon(Icons.chevron_left_rounded, size: 20),
+              ),
+              Text(
+                '${_focusedMonth.year}. ${_focusedMonth.month.toString().padLeft(2, '0')}',
+                style: OmseoTypography.scriptureSource(context).copyWith(
+                  fontSize: 15,
+                  color: palette.textPrimary,
                 ),
-              ],
-            ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: () {
+                  setState(() {
+                    _focusedMonth = DateTime(
+                      _focusedMonth.year,
+                      _focusedMonth.month + 1,
+                    );
+                  });
+                },
+                icon: const Icon(Icons.chevron_right_rounded, size: 20),
+              ),
+            ],
           ),
-        ),
-        const SizedBox(height: 16),
-        if (selectedItem == null)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(22),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              for (final day in ['일', '월', '화', '수', '목', '금', '토'])
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      day,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: palette.textSecondary.withValues(alpha: 0.75),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 7,
+              childAspectRatio: 1.2,
+              mainAxisSpacing: 2,
+              crossAxisSpacing: 2,
+            ),
+            itemCount: leadingBlanks + daysInMonth,
+            itemBuilder: (context, index) {
+              if (index < leadingBlanks) {
+                return const SizedBox.shrink();
+              }
+              final dayNum = index - leadingBlanks + 1;
+              final dateKey = AppDatabase.formatDateKey(
+                DateTime(_focusedMonth.year, _focusedMonth.month, dayNum),
+              );
+              final hasEntry = byDate.containsKey(dateKey);
+              final isSelected = _selectedDateKey == dateKey;
+
+              return InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => setState(() => _selectedDateKey = dateKey),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    color: isSelected ? palette.accentSoft : Colors.transparent,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '$dayNum',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight:
+                              hasEntry ? FontWeight.w600 : FontWeight.w400,
+                          color: isSelected
+                              ? palette.accent
+                              : (hasEntry
+                                  ? palette.textPrimary
+                                  : palette.textSecondary),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Container(
+                        width: 4,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: hasEntry ? palette.accent : Colors.transparent,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Divider(),
+          ),
+          if (selectedItem == null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
               child: Text(
-                '$_selectedDateKey 에는 남겨진 기록이 없습니다.',
+                '남겨진 기록이 없습니다.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: palette.textSecondary),
+                style: TextStyle(fontSize: 13.5, color: palette.textSecondary),
+              ),
+            )
+          else ...[
+            _buildEntryRow(context, selectedItem),
+            const SizedBox(height: 16),
+            ScriptureResponseCard(
+              scripture: selectedItem.scripture,
+              reflection: selectedItem.entry.aiReflection,
+              isLlmGenerated: selectedItem.entry.isLlmGenerated,
+              isBookmarked:
+                  collected[selectedItem.scripture.id]?.isBookmarked ?? false,
+              onToggleBookmark: () => unawaited(
+                ref
+                    .read(appDatabaseProvider)
+                    .toggleBookmark(selectedItem.scripture.id),
               ),
             ),
-          )
-        else ...[
-          _buildEntryPreviewTile(context, selectedItem),
-          const SizedBox(height: 12),
-          ScriptureResponseCard(
-            scripture: selectedItem.scripture,
-            reflection: selectedItem.entry.aiReflection,
-            isLlmGenerated: selectedItem.entry.isLlmGenerated,
-            isBookmarked:
-                collected[selectedItem.scripture.id]?.isBookmarked ?? false,
-            onToggleBookmark: () => unawaited(
-              ref
-                  .read(appDatabaseProvider)
-                  .toggleBookmark(selectedItem.scripture.id),
-            ),
-          ),
-        ],
+          ],
         ],
       ),
     );
@@ -268,113 +257,77 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
   Widget _buildTimeline(
     BuildContext context,
     List<DiaryEntryWithScripture> entries,
-    Map<String, CollectedScripture> collected,
   ) {
     final palette = context.omseoColors;
     if (entries.isEmpty) {
       return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Text(
-            '아직 쌓인 기록이 없습니다.\n오늘의 첫 번째 마음을 적어 보세요.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14.5,
-              height: 1.7,
-              color: palette.textSecondary,
-            ),
-          ),
+        child: Text(
+          '남겨진 기록이 없습니다.',
+          style: TextStyle(fontSize: 14, color: palette.textSecondary),
         ),
       );
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
       itemCount: entries.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final item = entries[index];
-        return _buildEntryPreviewTile(context, item);
-      },
+      separatorBuilder: (_, __) => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 14),
+        child: Divider(),
+      ),
+      itemBuilder: (context, index) => _buildEntryRow(context, entries[index]),
     );
   }
 
-  Widget _buildEntryPreviewTile(
+  Widget _buildEntryRow(
     BuildContext context,
     DiaryEntryWithScripture item,
   ) {
     final palette = context.omseoColors;
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => _openEntrySheet(context, item),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    item.entry.entryDate,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: palette.accent,
-                    ),
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => _openEntrySheet(context, item),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  item.entry.entryDate,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: palette.accent,
                   ),
+                ),
+                if (item.entry.moodTags.isNotEmpty) ...[
+                  const SizedBox(width: 8),
                   Text(
-                    item.scripture.formattedCitation,
+                    item.entry.moodTags.join(' · '),
                     style: TextStyle(
                       fontSize: 12,
                       color: palette.textSecondary,
                     ),
                   ),
                 ],
-              ),
-              if (item.entry.moodTags.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    for (final tag in item.entry.moodTags)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: palette.surface,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          tag,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: palette.textSecondary,
-                          ),
-                        ),
-                      ),
-                  ],
+                const Spacer(),
+                Text(
+                  item.scripture.source,
+                  style: OmseoTypography.scriptureSource(context)
+                      .copyWith(fontSize: 12),
                 ),
               ],
-              const SizedBox(height: 10),
-              Text(
-                item.entry.content,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: OmseoTypography.diaryBody(context, fontSize: 14.5),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                '“${item.scripture.textKo}”',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: OmseoTypography.scriptureVerse(context, fontSize: 13.5)
-                    .copyWith(color: palette.textSecondary),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              item.entry.content,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: OmseoTypography.diaryBody(context, fontSize: 14.5),
+            ),
+          ],
         ),
       ),
     );
@@ -398,57 +351,43 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
                 collected[item.scripture.id]?.isBookmarked ?? false;
             return DraggableScrollableSheet(
               expand: false,
-              initialChildSize: 0.82,
-              maxChildSize: 0.95,
-              minChildSize: 0.5,
+              initialChildSize: 0.78,
+              maxChildSize: 0.94,
+              minChildSize: 0.45,
               builder: (_, controller) {
                 return ListView(
                   controller: controller,
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+                  padding: const EdgeInsets.fromLTRB(24, 18, 24, 32),
                   children: [
                     Row(
                       children: [
                         Expanded(
                           child: Text(
                             item.entry.entryDate,
-                            style: OmseoTypography.scriptureSource(context)
-                                .copyWith(fontSize: 16),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: context.omseoColors.textSecondary,
+                            ),
                           ),
                         ),
-                        IconButton(
-                          tooltip: '일기 수정',
-                          icon: const Icon(Icons.edit_outlined),
+                        TextButton(
                           onPressed: () {
                             Navigator.of(sheetCtx).pop();
                             unawaited(_openEditDialog(context, item));
                           },
+                          child: const Text('수정'),
                         ),
-                        IconButton(
-                          tooltip: '기록 삭제',
-                          icon: const Icon(Icons.delete_outline_rounded),
+                        TextButton(
                           onPressed: () {
                             Navigator.of(sheetCtx).pop();
                             unawaited(_confirmDelete(context, item));
                           },
+                          child: const Text('삭제'),
                         ),
                       ],
                     ),
-                    if (item.entry.moodTags.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        children: [
-                          for (final tag in item.entry.moodTags)
-                            Chip(label: Text(tag)),
-                        ],
-                      ),
-                    ],
                     const SizedBox(height: 12),
-                    Text(
-                      item.entry.content,
-                      style: OmseoTypography.diaryBody(context),
-                    ),
-                    const SizedBox(height: 18),
                     ScriptureResponseCard(
                       scripture: item.scripture,
                       reflection: item.entry.aiReflection,
@@ -459,6 +398,14 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
                             .read(appDatabaseProvider)
                             .toggleBookmark(item.scripture.id),
                       ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 20),
+                      child: Divider(),
+                    ),
+                    Text(
+                      item.entry.content,
+                      style: OmseoTypography.diaryBody(context),
                     ),
                   ],
                 );
@@ -483,7 +430,7 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
         return StatefulBuilder(
           builder: (ctx, setDialogState) {
             return AlertDialog(
-              title: Text('${item.entry.entryDate} 기록 수정'),
+              title: Text(item.entry.entryDate),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -524,7 +471,7 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
                   onPressed: () => Navigator.of(dialogCtx).pop(false),
                   child: const Text('취소'),
                 ),
-                FilledButton(
+                TextButton(
                   onPressed: () => Navigator.of(dialogCtx).pop(true),
                   child: const Text('저장'),
                 ),
@@ -552,14 +499,14 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: const Text('기록을 삭제할까요?'),
-        content: Text('${item.entry.entryDate}의 일기 내용이 삭제됩니다.'),
+        title: const Text('기록 삭제'),
+        content: Text('${item.entry.entryDate} 기록을 지울까요?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(false),
             child: const Text('취소'),
           ),
-          FilledButton(
+          TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(true),
             child: const Text('삭제'),
           ),
@@ -569,5 +516,37 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
     if (confirmed == true) {
       await ref.read(appDatabaseProvider).deleteDiaryEntry(item.entry.id);
     }
+  }
+}
+
+class _ViewTabButton extends StatelessWidget {
+  const _ViewTabButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.omseoColors;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            color: selected ? palette.textPrimary : palette.textSecondary,
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -4,8 +4,7 @@ import '../../core/database/app_database.dart';
 import '../../core/theme/omseo_colors.dart';
 import '../../core/theme/omseo_theme.dart';
 
-/// Displays the matched scripture passage, citation, boatman reflection, and
-/// bookmark toggle.
+/// Pure typographic scripture response block without decorative badges or tags.
 class ScriptureResponseCard extends StatefulWidget {
   const ScriptureResponseCard({
     super.key,
@@ -35,145 +34,84 @@ class _ScriptureResponseCardState extends State<ScriptureResponseCard> {
     final hasOriginal = widget.scripture.textOriginal != null &&
         widget.scripture.textOriginal!.trim().isNotEmpty;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.scripture.formattedCitation,
-                    style: OmseoTypography.scriptureSource(context),
-                  ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.scripture.formattedCitation,
+                  style: OmseoTypography.scriptureSource(context),
                 ),
-                IconButton(
-                  tooltip: widget.isBookmarked ? '책갈피 해제' : '간직하기',
-                  onPressed: widget.onToggleBookmark,
-                  icon: Icon(
-                    widget.isBookmarked
-                        ? Icons.bookmark_rounded
-                        : Icons.bookmark_outline_rounded,
-                    color: widget.isBookmarked
-                        ? palette.accent
-                        : palette.textSecondary,
-                  ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                tooltip: widget.isBookmarked ? '책갈피 해제' : '간직하기',
+                onPressed: widget.onToggleBookmark,
+                icon: Icon(
+                  widget.isBookmarked
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_border_rounded,
+                  size: 20,
+                  color: widget.isBookmarked
+                      ? palette.accent
+                      : palette.textSecondary.withValues(alpha: 0.7),
                 ),
-              ],
-            ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            widget.scripture.textKo,
+            style: OmseoTypography.scriptureVerse(context, fontSize: 19),
+          ),
+          if (hasOriginal) ...[
             const SizedBox(height: 10),
-            Text(
-              widget.scripture.textKo,
-              style: OmseoTypography.scriptureVerse(context, fontSize: 18),
-            ),
-            if (hasOriginal) ...[
-              const SizedBox(height: 10),
-              InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => setState(() => _showOriginal = !_showOriginal),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        _showOriginal ? '원문 접기' : '원문 함께 보기',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: palette.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(width: 2),
-                      Icon(
-                        _showOriginal
-                            ? Icons.keyboard_arrow_up_rounded
-                            : Icons.keyboard_arrow_down_rounded,
-                        size: 16,
-                        color: palette.textSecondary,
-                      ),
-                    ],
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _showOriginal = !_showOriginal),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text(
+                  _showOriginal ? '원문 닫기' : '원문',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: palette.textSecondary.withValues(alpha: 0.75),
                   ),
                 ),
               ),
-              if (_showOriginal) ...[
-                const SizedBox(height: 6),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: palette.surface,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    widget.scripture.textOriginal!,
-                    style: TextStyle(
-                      fontFamily: 'Georgia',
-                      fontSize: 13,
-                      height: 1.6,
-                      fontStyle: FontStyle.italic,
-                      color: palette.textSecondary,
-                    ),
-                  ),
+            ),
+            if (_showOriginal) ...[
+              const SizedBox(height: 6),
+              Text(
+                widget.scripture.textOriginal!,
+                style: TextStyle(
+                  fontFamily: OmseoTypography.serifFamily,
+                  fontFamilyFallback: OmseoTypography.serifFallback,
+                  fontSize: 13,
+                  height: 1.65,
+                  color: palette.textSecondary,
                 ),
-              ],
+              ),
             ],
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Divider(),
-            ),
-            Row(
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: palette.accentSoft,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    widget.isLlmGenerated ? '온디바이스 뱃사공 회답' : '오늘의 경전 해설',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: palette.accent,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              widget.reflection,
-              style: OmseoTypography.reflectionBody(context),
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final theme in widget.scripture.themes)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: palette.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: palette.divider),
-                    ),
-                    child: Text(
-                      '#$theme',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: palette.textSecondary,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
           ],
-        ),
+          const SizedBox(height: 22),
+          Container(
+            width: 28,
+            height: 1,
+            color: palette.divider,
+          ),
+          const SizedBox(height: 18),
+          Text(
+            widget.reflection,
+            style: OmseoTypography.reflectionBody(context),
+          ),
+        ],
       ),
     );
   }
